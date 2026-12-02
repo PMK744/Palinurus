@@ -3,6 +3,8 @@
  *
  *   bun scripts/version.ts dev <run>      0.1.0 -> 0.1.0-dev.<run>  (npm tag "dev")
  *   bun scripts/version.ts release <tag>  v0.1.0 -> 0.1.0          (npm tag "latest")
+ *   bun scripts/version.ts ci             picks one of the above from the
+ *                                         GitHub Actions environment
  *
  * The base version is the `version` of packages/webview/package.json, which
  * is the next version to be released. Every package is published with the
@@ -114,8 +116,23 @@ function platformPackages(): Array<string> {
     .map((entry) => join(NativePlatformsDirectory, entry.name));
 }
 
+/**
+ * Resolves the mode and value from the GitHub Actions environment: releases
+ * use the release tag, every other event uses the run number.
+ * @returns The mode and value.
+ */
+function fromGitHubActions(): [string, string] {
+  const event = process.env.GITHUB_EVENT_NAME;
+  if (!event) throw new Error("The ci mode only runs in GitHub Actions.");
+
+  return event === "release"
+    ? ["release", process.env.GITHUB_REF_NAME ?? ""]
+    : ["dev", process.env.GITHUB_RUN_NUMBER ?? ""];
+}
+
 // Resolve the version from the arguments
-const [mode = "", value = ""] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const [mode = "", value = ""] = args[0] === "ci" ? fromGitHubActions() : args;
 const { version, tag } = resolveVersion(mode, value);
 const names = new Set(Packages.map((directory) => readPackage(directory).name));
 
