@@ -19,6 +19,27 @@ Requires Bun and Rust 1.92+ (pinned in `rust-toolchain.toml`). Windows needs
 the WebView2 runtime (built into Windows 11); Linux needs the WebKitGTK 4.1
 development packages.
 
+## Single-file executables
+
+Apps compile into one executable with Bun. The native addon is embedded, so
+the executable runs on its own, with no `node_modules` or `.node` file next to
+it:
+
+```sh
+bun build --compile ./app.tsx --outfile app
+```
+
+The executable contains the addon binaries that are installed, normally only
+the one for the platform it was built on. Cross-compiling
+(`--target=bun-linux-x64` …) also needs that platform's binary package, such
+as `@palinurus/webview-linux-x64-gnu`, in `node_modules`. Package managers skip
+packages for other platforms by default, so it has to be installed
+explicitly. Cross-compiling hasn't been tested yet.
+
+Client modules (`defineClientScript` / `clientModule`) are still bundled from
+their source files at runtime, so they don't work in executables yet. Inline
+client scripts do.
+
 ## Scripts
 
 | Script           | What it does                                                   |

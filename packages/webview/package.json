@@ -17,7 +17,6 @@
   "types": "src/index.ts",
   "files": [
     "src/",
-    "native/index.js",
     "native/index.d.ts"
   ],
   "napi": {
@@ -32,8 +31,8 @@
     ]
   },
   "scripts": {
-    "build": "napi build --platform --esm --manifest-path crate/Cargo.toml --output-dir native --release",
-    "build:debug": "napi build --platform --esm --manifest-path crate/Cargo.toml --output-dir native",
+    "build": "napi build --platform --no-js --manifest-path crate/Cargo.toml --output-dir native --release",
+    "build:debug": "napi build --platform --no-js --manifest-path crate/Cargo.toml --output-dir native",
     "check": "cargo clippy --manifest-path crate/Cargo.toml -- -D warnings && tsc --noEmit -p .",
     "test": "bun tests/smoke.ts"
   },

@@ -40,8 +40,9 @@ src/                   TypeScript API (each folder has an index.ts barrel)
   enums/               `SizeHint`
   types/               `WebviewProperties`, `WindowSize`, callbacks, `IpcCall`
   constants/           `DefaultWebviewProperties`, `DefaultIdleWait`
-  native/              the only import of the compiled addon
-native/                napi build output (generated, gitignored)
+  native/              loads the compiled addon (static per-platform requires)
+native/                napi build output: the .node binary (gitignored) and
+                       index.d.ts (committed, so TypeScript works without a build)
 examples/              runnable examples
 tests/smoke.ts         automated end-to-end check
 ```
@@ -60,6 +61,13 @@ tests/smoke.ts         automated end-to-end check
   Messages are queued in Rust, drained by `takeMessages()`, dispatched in
   `Webview.dispatchMessages`, and settled with `return(id, status, json)`. The JSON is
   re-parsed in Rust so only data, never script, reaches the page.
+- **Loading the addon.** `src/native/load-native-binding.ts` has one branch per
+  platform. Each `require` is a string literal inside a `try`: first
+  `native/webview.<platform>.node` (local build), then
+  `@palinurus/webview-<platform>` (the npm package). The literals let
+  `bun build --compile` see the binary and embed it in the executable, and
+  the `try` lets it skip the binaries that aren't installed. Keep them
+  literal; computed paths can't be embedded.
 
 ## Scripts
 
