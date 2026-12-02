@@ -43,6 +43,7 @@ const ReleasePattern = /^\d+\.\d+\.\d+$/;
 interface PackageJson {
   name: string;
   version: string;
+  repository?: { url?: string } | string;
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
@@ -105,6 +106,17 @@ function resolveVersion(
 }
 
 /**
+ * Checks that a package names its repository. npm provenance rejects
+ * packages whose `repository.url` does not match the publishing repository.
+ * @param pkg The package.json contents.
+ */
+function assertRepository(pkg: PackageJson): void {
+  const url =
+    typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
+  if (!url) throw new Error(`${pkg.name} has no "repository.url".`);
+}
+
+/**
  * Lists the per-platform package directories, if they were created.
  * @returns The directories, empty when `napi create-npm-dirs` has not run.
  */
@@ -139,6 +151,7 @@ const names = new Set(Packages.map((directory) => readPackage(directory).name));
 // Version the per-platform packages
 const platforms = platformPackages().map((directory) => {
   const pkg = readPackage(directory);
+  assertRepository(pkg);
   pkg.version = version;
   writePackage(directory, pkg);
   return pkg.name;
@@ -148,6 +161,7 @@ for (const directory of Packages) {
   const pkg = readPackage(directory);
 
   // Set the version of the package
+  assertRepository(pkg);
   pkg.version = version;
 
   // Depend on the per-platform packages of the native addon

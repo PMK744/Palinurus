@@ -2,6 +2,15 @@
   "name": "@palinurus/webview",
   "version": "0.1.0",
   "description": "Native webview windows for Node and Bun, written in Rust (tao + wry) via napi-rs.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PMK744/Palinurus.git",
+    "directory": "packages/webview"
+  },
+  "homepage": "https://github.com/PMK744/Palinurus/tree/main/packages/webview#readme",
+  "bugs": {
+    "url": "https://github.com/PMK744/Palinurus/issues"
+  },
   "type": "module",
   "main": "src/index.ts",
   "module": "src/index.ts",

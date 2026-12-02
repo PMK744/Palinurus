@@ -2,6 +2,15 @@
   "name": "@palinurus/react",
   "version": "0.1.0",
   "description": "Render React components running in Bun into a native webview.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PMK744/Palinurus.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/PMK744/Palinurus/tree/main/packages/react#readme",
+  "bugs": {
+    "url": "https://github.com/PMK744/Palinurus/issues"
+  },
   "type": "module",
   "main": "src/index.ts",
   "module": "src/index.ts",
