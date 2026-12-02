@@ -1,0 +1,33 @@
+{
+  "name": "@palinurus/webview",
+  "version": "0.1.0",
+  "description": "Native webview windows for Node and Bun, written in Rust (tao + wry) via napi-rs.",
+  "type": "module",
+  "main": "src/index.ts",
+  "module": "src/index.ts",
+  "types": "src/index.ts",
+  "files": [
+    "src/",
+    "native/"
+  ],
+  "napi": {
+    "binaryName": "webview",
+    "targets": [
+      "x86_64-pc-windows-msvc",
+      "aarch64-pc-windows-msvc",
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu"
+    ]
+  },
+  "scripts": {
+    "build": "napi build --platform --esm --manifest-path crate/Cargo.toml --output-dir native --release",
+    "build:debug": "napi build --platform --esm --manifest-path crate/Cargo.toml --output-dir native",
+    "check": "cargo clippy --manifest-path crate/Cargo.toml -- -D warnings && tsc --noEmit -p .",
+    "test": "bun tests/smoke.ts"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.11.1"
+  }
+}

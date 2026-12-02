@@ -1,0 +1,91 @@
+# @palinurus/webview
+
+Native webview windows for Bun, written in Rust and exposed with
+[napi-rs](https://napi.rs). It is a Rust rewrite of `webview-bun`: instead of
+loading the C++ `webview` library over FFI, it uses
+[tao](https://github.com/tauri-apps/tao) for windows and
+[wry](https://github.com/tauri-apps/wry) for the web view (WebView2 on
+Windows, WKWebView on macOS, WebKitGTK on Linux).
+
+```ts
+import { SizeHint, Webview } from "@palinurus/webview";
+
+const webview = new Webview({
+  title: "Hello",
+  size: { width: 800, height: 600, hint: SizeHint.None }
+});
+webview.bind("add", (a: number, b: number) => a + b); // page: await add(1, 2)
+webview.setHTML("<h1>Hello</h1>");
+await webview.run(); // resolves when the window closes
+```
+
+## Layout
+
+```
+crate/                 Rust addon (cargo workspace member)
+  src/lib.rs           module map + exports
+  src/event_loop.rs    per-thread tao event loop, `pumpEvents()`
+  src/webview/
+    class.rs           `NativeWebview`, the class exported to JS (thin)
+    state.rs           window + web view state and behaviour
+    registry.rs        live webviews, for routing window events
+  src/bridge.js        script injected into pages (`window.__rwv`)
+  src/bridge.rs        helpers that generate calls into the bridge
+  src/options.rs       `WebviewOptions`, `SizeHint`
+  src/platform/        Windows / macOS / GTK specifics
+src/                   TypeScript API (each folder has an index.ts barrel)
+  webview/webview.ts   `Webview` class (public API)
+  scheduler/           `Scheduler`: pumps the native loop without blocking JS
+  ipc/ipc-codec.ts     `IpcCodec`: decodes page calls, encodes results
+  enums/               `SizeHint`
+  types/               `WebviewProperties`, `WindowSize`, callbacks, `IpcCall`
+  constants/           `DefaultWebviewProperties`, `DefaultIdleWait`
+  native/              the only import of the compiled addon
+native/                napi build output (generated, gitignored)
+examples/              runnable examples
+tests/smoke.ts         automated end-to-end check
+```
+
+## How it works
+
+- **Event loop.** One tao event loop per thread, shared by all windows.
+  `run()` doesn't block: the scheduler calls `pumpEvents(idleWaitMs)` from
+  `setImmediate`, so timers, I/O and async bindings keep working, and several
+  windows can run at once. Tune with `Scheduler.idleWait`.
+- **Lazy web view.** wry only accepts init scripts at build time, so the web
+  view is built on the first pump. `init()`/`bind()` called before `run()`
+  become real init scripts; calls after that are also applied to the current
+  page.
+- **Bindings.** `bridge.js` defines `window[name]` → `ipc.postMessage`.
+  Messages are queued in Rust, drained by `takeMessages()`, dispatched in
+  `Webview.dispatchMessages`, and settled with `return(id, status, json)`. The JSON is
+  re-parsed in Rust so only data, never script, reaches the page.
+
+## Scripts
+
+```sh
+bun run build         # release build into native/
+bun run build:debug
+bun run check         # clippy + tsc
+bun run format        # prettier (serenity style: double quotes, no trailing commas)
+bun run test          # tests/smoke.ts, automated round-trip test
+bun examples/bind.ts
+```
+
+Requires Rust 1.92+ (pinned in `rust-toolchain.toml`). On Linux install the
+WebKitGTK 4.1 dev packages wry needs.
+
+## Differences from webview-bun
+
+- `new Webview(Partial<WebviewProperties>)`, merged over `DefaultWebviewProperties`.
+- `setTitle()`/`setSize()` methods instead of `title`/`size` setters.
+- `dataDirectory` sets the profile folder (cookies, localStorage, cache). By
+  default WebView2 shares one folder per executable, so every Bun app shares
+  `~/.bun/bin/bun.exe.WebView2`; give real apps their own folder.
+- If the web view fails to start, `run()` rejects with the reason.
+- `debug` is replaced by `devtools` (default `true`); `contextMenu: false` hides
+  the browser's right-click menu (native on Windows, a `contextmenu` init script
+  on macOS/Linux).
+- `run()` returns a Promise instead of blocking; `runNonBlocking`/`pump` are
+  no longer needed.
+- Errors thrown from bound functions reject with `{ name, message }`.

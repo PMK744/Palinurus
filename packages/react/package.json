@@ -1,0 +1,28 @@
+{
+  "name": "@palinurus/react",
+  "version": "0.1.0",
+  "description": "Render React components running in Bun into a native webview.",
+  "type": "module",
+  "main": "src/index.ts",
+  "module": "src/index.ts",
+  "types": "src/index.ts",
+  "files": [
+    "src/"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit -p .",
+    "test": "bun tests/smoke.tsx"
+  },
+  "dependencies": {
+    "@palinurus/webview": "workspace:*",
+    "react-reconciler": "^0.34.0"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-reconciler": "^0.34.1",
+    "react": "^19.3.1"
+  }
+}

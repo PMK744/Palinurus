@@ -1,0 +1,173 @@
+import { Namespace, OperationCode } from "../enums";
+import { PropDiffer, StyleConverter } from "../props";
+
+import { HostParent } from "./host-parent";
+
+import type { HostProps } from "../types";
+import type { HostContainer } from "./host-container";
+
+/**
+ * Represents an element, such as a `<div>`.
+ *
+ * This is also the public instance React hands to refs, so `ref.current`
+ * exposes the methods below (`focus`, `blur`, `click` ...).
+ */
+class HostElement extends HostParent {
+  /**
+   * The tag name of the element, such as `div`.
+   */
+  public readonly type: string;
+
+  /**
+   * The namespace of the element.
+   */
+  public readonly namespace: Namespace;
+
+  /**
+   * The current props of the element.
+   */
+  public props: HostProps;
+
+  /**
+   * Whether the element is hidden by a suspended boundary.
+   */
+  public hidden = false;
+
+  /**
+   * The upper-case tag name, like `HTMLElement.tagName`.
+   */
+  public get tagName(): string {
+    return this.type.toUpperCase();
+  }
+
+  /**
+   * Creates a new element.
+   * @param container The root container the element belongs to.
+   * @param type The tag name of the element.
+   * @param namespace The namespace of the element.
+   * @param props The initial props of the element.
+   */
+  public constructor(
+    container: HostContainer,
+    type: string,
+    namespace: Namespace,
+    props: HostProps
+  ) {
+    super(container);
+    this.type = type;
+    this.namespace = namespace;
+    this.props = props;
+  }
+
+  public mount(): void {
+    // Create the element and register it for events
+    this.mounted = true;
+    this.container.register(this);
+    this.send([OperationCode.Create, this.id, this.type, this.namespace]);
+
+    // Create the children first, so a <select> value can match an option
+    this.mountChildren();
+
+    // Apply the props
+    const operations = PropDiffer.diff(
+      this.id,
+      this.namespace,
+      {},
+      this.props,
+      true
+    );
+    for (const operation of operations) this.send(operation);
+
+    // Re-apply the hidden state
+    if (this.hidden)
+      this.send([OperationCode.SetStyle, this.id, "display", "none"]);
+  }
+
+  public override unmount(): void {
+    this.container.unregister(this);
+    super.unmount();
+  }
+
+  /**
+   * Applies new props to the element.
+   * @param props The new props.
+   */
+  public update(props: HostProps): void {
+    // Swap the props
+    const previous = this.props;
+    this.props = props;
+
+    // Send the differences to the page
+    if (!this.mounted) return;
+    const operations = PropDiffer.diff(
+      this.id,
+      this.namespace,
+      previous,
+      props,
+      false
+    );
+    for (const operation of operations) this.send(operation);
+  }
+
+  /**
+   * Hides or shows the element.
+   * @param hidden Whether the element is hidden.
+   */
+  public setHidden(hidden: boolean): void {
+    this.hidden = hidden;
+
+    // Restore the display style from the props when shown
+    const style = this.props.style as Record<string, unknown> | undefined;
+    const display = hidden
+      ? "none"
+      : StyleConverter.value("display", style?.display);
+    this.send([OperationCode.SetStyle, this.id, "display", display]);
+  }
+
+  /**
+   * Focuses the element in the page.
+   */
+  public focus(): void {
+    this.call("focus");
+  }
+
+  /**
+   * Removes focus from the element in the page.
+   */
+  public blur(): void {
+    this.call("blur");
+  }
+
+  /**
+   * Clicks the element in the page.
+   */
+  public click(): void {
+    this.call("click");
+  }
+
+  /**
+   * Selects the text of an input element in the page.
+   */
+  public select(): void {
+    this.call("select");
+  }
+
+  /**
+   * Scrolls the element into view in the page.
+   * @param options The scroll options.
+   */
+  public scrollIntoView(options?: boolean | ScrollIntoViewOptions): void {
+    this.call("scrollIntoView", options);
+  }
+
+  /**
+   * Calls a method of the element in the page.
+   * @param method The name of the method.
+   * @param args The arguments of the method.
+   */
+  public call(method: string, ...args: Array<unknown>): void {
+    this.send([OperationCode.Call, this.id, method, args]);
+  }
+}
+
+export { HostElement };

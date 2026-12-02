@@ -1,0 +1,4 @@
+node_modules
+target
+packages/*/native
+bun.lock

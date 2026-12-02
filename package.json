@@ -1,0 +1,20 @@
+{
+  "name": "palinurus",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "bun run --filter '@palinurus/webview' build",
+    "check": "bun run --filter '*' check",
+    "test": "bun run --filter '*' test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
+  }
+}

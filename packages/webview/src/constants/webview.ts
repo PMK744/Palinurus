@@ -1,0 +1,17 @@
+import { SizeHint } from "../enums";
+import { WebviewProperties } from "../types";
+
+/**
+ * The default properties used when creating a webview.
+ */
+const DefaultWebviewProperties: WebviewProperties = {
+  devtools: true,
+  contextMenu: true,
+  title: "",
+  size: { width: 1024, height: 768, hint: SizeHint.None },
+  transparent: false,
+  decorations: true,
+  dataDirectory: null
+};
+
+export { DefaultWebviewProperties };
