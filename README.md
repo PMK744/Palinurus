@@ -39,3 +39,46 @@ packages/
   webview/             crate/ (Rust), src/ (TS API), examples/, tests/
   react/               src/ (renderer), examples/, tests/
 ```
+
+## Publishing
+
+Publishing runs in GitHub Actions ([`publish.yml`](.github/workflows/publish.yml)).
+Every package is published with the same version.
+
+| Trigger                          | Version                  | npm tag  |
+| -------------------------------- | ------------------------ | -------- |
+| Push to `main`                   | `x.y.z-dev.<run number>` | `dev`    |
+| GitHub Release with tag `vX.Y.Z` | `X.Y.Z`                  | `latest` |
+
+`x.y.z` is the `version` in `packages/webview/package.json`, the next version
+to be released. Install development builds with `bun add @palinurus/react@dev`.
+
+What the workflow does:
+
+1. Builds the Rust addon for Windows, macOS and Linux (x64 and arm64).
+2. Creates one npm package per platform (`@palinurus/webview-win32-x64-msvc`
+   …) holding just that binary; `@palinurus/webview` lists them as
+   `optionalDependencies`, so installs only download the matching one.
+3. Sets the version with [`scripts/version.ts`](scripts/version.ts) and pins
+   `@palinurus/react`'s dependency on `@palinurus/webview` to it.
+4. Publishes the platform packages, then `@palinurus/webview`, then
+   `@palinurus/react`. Versions that already exist are skipped, so a failed
+   run can be re-run.
+
+### One-time setup
+
+- Create the `palinurus` organization on npm (if not done yet).
+- Create an npm access token that can publish to `@palinurus` (a granular
+  token, or a classic "Automation" token) and add it to the GitHub repository
+  as the `NPM_TOKEN` secret.
+
+### Releasing
+
+1. Make sure `packages/webview/package.json` has the version to release.
+2. Create a GitHub Release with the tag `v<version>` (for example `v0.1.0`).
+3. After it publishes, bump the version in `packages/webview/package.json` to
+   the next one, so new dev builds are `<next>-dev.N`.
+
+Notes: npm provenance is only added when the repository is public. The
+`ubuntu-22.04-arm` runner used for Linux arm64 is free for public
+repositories only.

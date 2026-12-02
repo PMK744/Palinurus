@@ -40,3 +40,7 @@ coverage
 # Editors and OS
 .idea
 .DS_Store
+
+# Publishing (created by CI)
+packages/webview/npm
+packages/webview/artifacts

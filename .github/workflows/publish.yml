@@ -1,0 +1,162 @@
+# Builds the native addon for every platform and publishes all packages.
+#
+# - Push to main:        x.y.z-dev.<run number>, npm tag "dev"
+# - GitHub Release vX.Y.Z: x.y.z,                npm tag "latest"
+#
+# x.y.z is the version in packages/webview/package.json (the next release).
+# Requires the NPM_TOKEN secret (an npm automation or granular token).
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+          - target: aarch64-pc-windows-msvc
+            os: windows-latest
+          - target: x86_64-apple-darwin
+            os: macos-latest
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          # Ubuntu 22.04 keeps the glibc requirement low (2.35)
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libxdo-dev
+
+      - name: Install Rust (pinned in rust-toolchain.toml)
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        working-directory: packages/webview
+        run: bun run build --target ${{ matrix.target }}
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: binding-${{ matrix.target }}
+          path: packages/webview/native/*.node
+          if-no-files-found: error
+
+      # The JS loader and typings are the same on every platform
+      - name: Upload loader
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        uses: actions/upload-artifact@v4
+        with:
+          name: loader
+          path: |
+            packages/webview/native/index.js
+            packages/webview/native/index.d.ts
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Download binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: binding-*
+          merge-multiple: true
+          path: packages/webview/artifacts
+
+      - name: Download loader
+        uses: actions/download-artifact@v4
+        with:
+          name: loader
+          path: packages/webview/native
+
+      - name: Create platform packages
+        working-directory: packages/webview
+        run: bunx napi create-npm-dirs
+
+      - name: Set version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$EVENT" = "release" ]; then
+            bun scripts/version.ts release "$RELEASE_TAG" | tee -a "$GITHUB_OUTPUT"
+          else
+            bun scripts/version.ts dev "$RUN_NUMBER" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      - name: Copy binaries into platform packages
+        working-directory: packages/webview
+        run: bunx napi artifacts --output-dir artifacts --npm-dir npm
+
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          # Provenance needs a public repository
+          PROVENANCE: ${{ github.event.repository.private && 'false' || 'true' }}
+        run: |
+          publish() {
+            name=$(node -p "require('./$1/package.json').name")
+            # Skip versions that already exist, so failed runs can be re-run
+            if npm view "$name@$VERSION" version >/dev/null 2>&1; then
+              echo "$name@$VERSION already published, skipping"
+              return
+            fi
+            npm publish "./$1" --access public --tag "$TAG" --provenance="$PROVENANCE"
+          }
+
+          # Platform packages first, then the packages that depend on them
+          for dir in packages/webview/npm/*/; do publish "${dir%/}"; done
+          publish packages/webview
+          publish packages/react

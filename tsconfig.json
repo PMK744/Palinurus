@@ -23,5 +23,7 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noUnusedParameters": true
-  }
+  },
+  // The root project only checks the repository scripts
+  "include": ["scripts"]
 }

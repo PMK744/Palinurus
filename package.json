@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "build": "bun run --filter '@palinurus/webview' build",
-    "check": "bun run --filter '*' check",
+    "check": "bun run --filter '*' check && tsc --noEmit -p .",
     "test": "bun run --filter '*' test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
