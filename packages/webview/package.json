@@ -34,7 +34,7 @@
     "build": "napi build --platform --no-js --manifest-path crate/Cargo.toml --output-dir native --release",
     "build:debug": "napi build --platform --no-js --manifest-path crate/Cargo.toml --output-dir native",
     "check": "cargo clippy --manifest-path crate/Cargo.toml -- -D warnings && tsc --noEmit -p .",
-    "test": "bun tests/smoke.ts"
+    "test": "bun tests/smoke.ts && bun tests/options.ts"
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.11.1"

@@ -52,7 +52,12 @@ tests/smoke.ts         automated end-to-end check
 - **Event loop.** One tao event loop per thread, shared by all windows.
   `run()` doesn't block: the scheduler calls `pumpEvents(idleWaitMs)` from
   `setImmediate`, so timers, I/O and async bindings keep working, and several
-  windows can run at once. Tune with `Scheduler.idleWait`.
+  windows can run at once. Tune with `Scheduler.idleWait`. On Windows the idle
+  wait is done with `MsgWaitForMultipleObjectsEx` rather than tao's
+  `ControlFlow::WaitUntil`. tao's wait thread can post a wake-up message after
+  `pumpEvents` returns; when WebView2 later runs its own message loop (while
+  creating a web view) that message reaches tao outside its event loop and
+  panics.
 - **Lazy web view.** wry only accepts init scripts at build time, so the web
   view is built on the first pump. `init()`/`bind()` called before `run()`
   become real init scripts; calls after that are also applied to the current
@@ -76,7 +81,7 @@ bun run build         # release build into native/
 bun run build:debug
 bun run check         # clippy + tsc
 bun run format        # prettier (serenity style: double quotes, no trailing commas)
-bun run test          # tests/smoke.ts, automated round-trip test
+bun run test          # tests/smoke.ts (round trip) and tests/options.ts (icon, reload)
 bun examples/bind.ts
 ```
 
@@ -99,4 +104,11 @@ WebKitGTK 4.1 dev packages wry needs.
   on macOS/Linux).
 - `run()` returns a Promise instead of blocking; `runNonBlocking`/`pump` are
   no longer needed.
+- `icon` takes the bytes of a PNG, ICO, JPEG or BMP image (for example
+  `await Bun.file("icon.png").bytes()`), decoded in Rust. It is the window icon,
+  and also the taskbar icon on Windows. macOS has no window icons. `setIcon()`
+  changes it later.
+- `reload: false` blocks F5, Ctrl+R and Cmd+R (with or without Shift) with a
+  keydown listener that runs before the page's own. The context menu's
+  "Reload" item still works; hide the menu with `contextMenu: false`.
 - Errors thrown from bound functions reject with `{ name, message }`.

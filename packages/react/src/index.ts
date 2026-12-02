@@ -8,5 +8,6 @@ export * from "./client";
 export * from "./renderer";
 export * from "./scripts";
 export * from "./hooks";
+export * from "./build";
 export * from "./root";
 export * from "./webview";

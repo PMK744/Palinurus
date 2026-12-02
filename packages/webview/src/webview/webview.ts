@@ -73,6 +73,8 @@ class Webview {
     const {
       devtools,
       contextMenu,
+      reload,
+      icon,
       title,
       size,
       transparent,
@@ -82,6 +84,8 @@ class Webview {
     this.handle = new NativeWebview({
       devtools,
       contextMenu,
+      reload,
+      icon: icon ?? undefined,
       title,
       width: size.width,
       height: size.height,
@@ -99,6 +103,14 @@ class Webview {
    */
   public setTitle(title: string): void {
     this.handle.setTitle(title);
+  }
+
+  /**
+   * Sets the window icon.
+   * @param icon The bytes of a PNG, ICO, JPEG or BMP image.
+   */
+  public setIcon(icon: Uint8Array): void {
+    this.handle.setIcon(icon);
   }
 
   /**

@@ -64,6 +64,13 @@ class HostElement extends HostParent {
   public readonly scripts = new Map<string, ScriptAttachment>();
 
   /**
+   * Method calls made before the element was created in the page, such as
+   * `focus()` from a mount effect while the page is still loading. They run
+   * once, right after the element is created.
+   */
+  private pendingCalls: Array<[method: string, args: Array<unknown>]> = [];
+
+  /**
    * The upper-case tag name, like `HTMLElement.tagName`.
    */
   public get tagName(): string {
@@ -116,6 +123,11 @@ class HostElement extends HostParent {
     // Re-attach the client scripts, after the props they may rely on
     for (const [key, attachment] of this.scripts) {
       this.sendAttach(key, attachment);
+    }
+
+    // Run the method calls made before the element existed in the page
+    for (const [method, args] of this.pendingCalls.splice(0)) {
+      this.call(method, ...args);
     }
   }
 
@@ -265,6 +277,11 @@ class HostElement extends HostParent {
    * @param args The arguments of the method.
    */
   public call(method: string, ...args: Array<unknown>): void {
+    // Keep the call until the element is created in the page
+    if (!this.mounted) {
+      this.pendingCalls.push([method, args]);
+      return;
+    }
     this.send([OperationCode.Call, this.id, method, args]);
   }
 }

@@ -21,13 +21,18 @@ development packages.
 
 ## Single-file executables
 
-Apps compile into one executable with Bun. The native addon is embedded, so
-the executable runs on its own, with no `node_modules` or `.node` file next to
-it:
+Apps compile into one executable. The native addon is embedded, so the
+executable runs on its own, with no `node_modules` or `.node` file next to it.
+Use `palinurus build` (from `@palinurus/react`), which runs `bun build
+--compile` and also bundles the app's client modules at build time:
 
 ```sh
-bun build --compile ./app.tsx --outfile app
+bunx palinurus build ./app.tsx --outfile app [--target bun-linux-x64] [--minify]
 ```
+
+The same build is available from code as `AppBuilder.build({ entry, outfile })`.
+Plain `bun build --compile` works too when the app has no client modules
+(inline client scripts are fine).
 
 The executable contains the addon binaries that are installed, normally only
 the one for the platform it was built on. Cross-compiling
@@ -36,9 +41,13 @@ as `@palinurus/webview-linux-x64-gnu`, in `node_modules`. Package managers skip
 packages for other platforms by default, so it has to be installed
 explicitly. Cross-compiling hasn't been tested yet.
 
-Client modules (`defineClientScript` / `clientModule`) are still bundled from
-their source files at runtime, so they don't work in executables yet. Inline
-client scripts do.
+Client modules (`defineClientScript` / `clientModule`) are bundled from their
+source files when the app runs with `bun`. An executable has no source files,
+so `palinurus build` finds them while building, bundles each for the browser
+and puts the bundle in their place. It recognizes
+`defineClientScript(import.meta, …)` and
+`clientModule(new URL("./file", import.meta.url))`. A module path passed some
+other way can't be found at build time.
 
 ## Scripts
 

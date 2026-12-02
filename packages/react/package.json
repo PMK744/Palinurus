@@ -16,11 +16,12 @@
   "module": "src/index.ts",
   "types": "src/index.ts",
   "files": [
-    "src/"
+    "src/",
+    "bin/"
   ],
   "scripts": {
     "check": "tsc --noEmit -p .",
-    "test": "bun tests/smoke.tsx && bun tests/client-script.tsx"
+    "test": "bun tests/smoke.tsx && bun tests/client-script.tsx && bun tests/compile.ts"
   },
   "dependencies": {
     "@palinurus/webview": "workspace:*",
@@ -33,5 +34,8 @@
     "@types/react": "^19.3.3",
     "@types/react-reconciler": "^0.34.1",
     "react": "^19.3.1"
+  },
+  "bin": {
+    "palinurus": "./bin/palinurus.ts"
   }
 }

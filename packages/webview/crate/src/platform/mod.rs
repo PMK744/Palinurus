@@ -52,6 +52,12 @@ pub fn apply_settings<'a>(
 const DISABLE_CONTEXT_MENU_JS: &str =
   "window.addEventListener('contextmenu', function (e) { e.preventDefault(); }, true);";
 
+/// Wait up to `wait` for window events before pumping, if the platform needs
+/// to do it itself. Returns false when tao should do the waiting.
+pub fn wait_for_events(wait: std::time::Duration) -> bool {
+  imp::wait_for_events(wait)
+}
+
 /// Raw native window pointer: `HWND`, `NSWindow*` or `GtkWindow*`.
 pub fn window_handle(window: &Window) -> i64 {
   imp::window_handle(window)

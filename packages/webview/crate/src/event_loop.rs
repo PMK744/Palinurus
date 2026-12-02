@@ -21,7 +21,10 @@ use tao::{
   window::WindowId,
 };
 
-use crate::webview::{registry, WebviewState};
+use crate::{
+  platform,
+  webview::{registry, WebviewState},
+};
 
 thread_local! {
   static EVENT_LOOP: RefCell<Option<EventLoop<()>>> = const { RefCell::new(None) };
@@ -93,8 +96,14 @@ pub fn pump_events(wait_ms: Option<u32>) -> Result<u32> {
     webview.borrow_mut().ensure_webview_or_close();
   }
 
+  // Wait for events, natively where tao's wait is unsafe (Windows)
   let wait = Duration::from_millis(u64::from(wait_ms.unwrap_or(0)));
-  let close_requested = pump_once(wait);
+  let tao_wait = if platform::wait_for_events(wait) {
+    Duration::ZERO
+  } else {
+    wait
+  };
+  let close_requested = pump_once(tao_wait);
 
   let mut open = 0;
   for webview in &webviews {

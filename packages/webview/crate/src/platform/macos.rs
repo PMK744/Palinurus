@@ -1,5 +1,7 @@
 //! macOS (WKWebView).
 
+use std::time::Duration;
+
 use napi::Result;
 use tao::{platform::macos::WindowExtMacOS, window::Window};
 use wry::{WebView, WebViewBuilder};
@@ -20,6 +22,11 @@ pub fn apply_settings<'a>(
   } else {
     builder.with_initialization_script(DISABLE_CONTEXT_MENU_JS)
   }
+}
+
+/// tao's own wait is used on this platform.
+pub fn wait_for_events(_wait: Duration) -> bool {
+  false
 }
 
 pub fn window_handle(window: &Window) -> i64 {

@@ -9,6 +9,7 @@
 //! - [`webview`]: the `NativeWebview` class exported to JS and its state.
 //! - [`bridge`]: the JS bridge injected into pages and script helpers.
 //! - [`options`]: option/enum types shared with JS.
+//! - [`icon`]: window icons decoded from image bytes.
 //! - [`platform`]: OS-specific glue (building the web view, window handles).
 
 #![deny(clippy::all)]
@@ -16,6 +17,7 @@
 mod bridge;
 mod error;
 mod event_loop;
+mod icon;
 mod options;
 mod platform;
 mod webview;

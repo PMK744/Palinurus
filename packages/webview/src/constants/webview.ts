@@ -7,6 +7,8 @@ import { WebviewProperties } from "../types";
 const DefaultWebviewProperties: WebviewProperties = {
   devtools: true,
   contextMenu: true,
+  reload: true,
+  icon: null,
   title: "",
   size: { width: 1024, height: 768, hint: SizeHint.None },
   transparent: false,

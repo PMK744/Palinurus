@@ -3,6 +3,18 @@
 /// Script injected into every page; defines `window.__rwv`.
 pub const BRIDGE_JS: &str = include_str!("bridge.js");
 
+/// Script that stops the page from being reloaded with F5, Ctrl+R or Cmd+R
+/// (with or without Shift). It runs in the capture phase, before page
+/// handlers; cancelling the keydown stops the browser's reload.
+pub const DISABLE_RELOAD_JS: &str = r#"window.addEventListener("keydown", function (event) {
+  var key = event.key;
+  var reloadKey = key === "F5" || ((event.ctrlKey || event.metaKey) && (key === "r" || key === "R"));
+  if (reloadKey) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);"#;
+
 /// Encode a Rust string as a JS string literal.
 pub fn js_string(value: &str) -> String {
   serde_json::Value::String(value.to_owned()).to_string()

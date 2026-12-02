@@ -15,6 +15,8 @@ export declare class NativeWebview {
   get windowHandle(): bigint
   setTitle(title: string): void
   setSize(width: number, height: number, hint?: SizeHint | undefined | null): void
+  /** Set the window icon from PNG, ICO, JPEG or BMP bytes. */
+  setIcon(image: Uint8Array): void
   setVisible(visible: boolean): void
   /** Navigate to a URL (`https:`, `file:`, `data:` …). */
   navigate(url: string): void
@@ -76,6 +78,10 @@ export interface WebviewOptions {
   devtools?: boolean
   /** Show the browser's right-click context menu. Default true. */
   contextMenu?: boolean
+  /** Allow reloading the page with F5, Ctrl+R or Cmd+R. Default true. */
+  reload?: boolean
+  /** Window icon, as PNG, ICO, JPEG or BMP bytes. */
+  icon?: Uint8Array
   /** Initial window title. */
   title?: string
   /** Initial width in logical pixels (default 1024). */
@@ -90,8 +96,9 @@ export interface WebviewOptions {
   decorations?: boolean
   /**
    * Directory for the web view's profile data (cookies, localStorage,
-   * cache). Defaults to the platform default, which on Windows is shared
-   * by every app run with the same executable (for example `bun.exe`).
+   * cache). Without one, the platform default is used, which on Windows is
+   * shared by every app run with the same executable; the TypeScript API
+   * always passes a per-app directory.
    */
   dataDirectory?: string
 }

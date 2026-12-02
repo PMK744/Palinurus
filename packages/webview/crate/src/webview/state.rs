@@ -125,6 +125,9 @@ impl WebviewState {
       .with_ipc_handler(move |request| ipc.borrow_mut().push_back(request.into_body()));
 
     builder = platform::apply_settings(builder, &self.settings);
+    if !self.settings.reload {
+      builder = builder.with_initialization_script(bridge::DISABLE_RELOAD_JS);
+    }
 
     for script in &self.init_scripts {
       builder = builder.with_initialization_script(script.clone());

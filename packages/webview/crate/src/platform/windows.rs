@@ -1,6 +1,9 @@
 //! Windows (WebView2).
 
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::{
+  hash::{DefaultHasher, Hash, Hasher},
+  time::Duration,
+};
 
 use napi::Result;
 use tao::{platform::windows::WindowExtWindows, window::Window};
@@ -22,6 +25,28 @@ pub fn apply_settings<'a>(
   settings: &WebviewSettings,
 ) -> WebViewBuilder<'a> {
   builder.with_default_context_menus(settings.context_menu)
+}
+
+/// Block until a window message arrives or `wait` passes.
+///
+/// tao's own `ControlFlow::WaitUntil` uses a timer thread that can post a
+/// wake-up message after `pump_events` has returned. When a nested message
+/// loop (WebView2 creation) later dispatches it, tao calls its event handler
+/// outside of `run_return` and panics. Waiting here instead means tao never
+/// starts that timer.
+pub fn wait_for_events(wait: Duration) -> bool {
+  use windows::Win32::UI::WindowsAndMessaging::{
+    MsgWaitForMultipleObjectsEx, MWMO_INPUTAVAILABLE, QS_ALLINPUT,
+  };
+
+  if !wait.is_zero() {
+    let millis = u32::try_from(wait.as_millis()).unwrap_or(u32::MAX);
+    // SAFETY: no handles are passed; this only waits on the thread's queue.
+    unsafe {
+      MsgWaitForMultipleObjectsEx(None, millis, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+  }
+  true
 }
 
 pub fn window_handle(window: &Window) -> i64 {

@@ -159,8 +159,10 @@ How it behaves:
   console isn't visible.
 - WebGL2 works on every platform. WebGPU depends on the engine: WebView2 has
   it, and WKWebView/WebKitGTK depend on the OS version.
-- Client modules are bundled from source at runtime. Single-file executables
-  (`bun build --compile`) don't include the module's source files yet.
+- With `bun`, client modules are bundled from source the first time they're
+  used. For single-file executables, build with `palinurus build app.tsx
+--outfile app`: it bundles them at build time and puts the bundles in the
+  app's code, because an executable has no source files to bundle.
 
 ## Limitations
 
@@ -189,12 +191,15 @@ src/
   client/                    page runtime (serialized function), page scripts, HTML shell
   hooks/                     useClientScript
   scripts/                   client modules and the script registry (inline + Bun.build)
+  build/                     AppBuilder and the build-time client module bundling
   enums/ types/ constants/   OperationCode, Namespace, ScriptKind, payload types, defaults
+bin/palinurus.ts             `palinurus build` CLI
 examples/
   counter.tsx  file-browser.tsx  webgl.tsx  webgl-module/
 tests/
   smoke.tsx          rendering: clicks, typing, styles, SVG, refs, reload
   client-script.tsx  client scripts: inline, modules, messages, errors, WebGL, reload
+  compile.ts         builds fixtures/compiled-app.tsx and runs the executable
   helpers.ts         shared test helpers
 ```
 
@@ -205,7 +210,8 @@ bun examples/counter.tsx
 bun examples/file-browser.tsx
 bun examples/webgl.tsx               # inline WebGL2 client script
 bun examples/webgl-module/main.tsx   # bundled client module with imports
-bun run test                         # both end-to-end tests
-bun run check            # tsc
-bun run format           # prettier
+bun bin/palinurus.ts build examples/webgl.tsx --outfile webgl   # executable
+bun run test     # smoke, client scripts, and a compiled executable
+bun run check    # tsc
+bun run format   # prettier
 ```

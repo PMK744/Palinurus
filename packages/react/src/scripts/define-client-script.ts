@@ -1,16 +1,32 @@
-import type { ClientScript } from "../types";
+import type { ClientScript, PrebundledModule } from "../types";
 
 /**
- * The property `defineClientScript` stores the module path in.
+ * The property `defineClientScript` stores the module information in.
  */
-const ClientModulePath = Symbol.for("palinurus.clientModulePath");
+const ClientModuleInfo = Symbol.for("palinurus.clientModule");
 
 /**
- * A client script that knows the file it was defined in, so it can be
+ * Where a client module lives, and its bundle when it was built ahead of
+ * time by `palinurus build`.
+ */
+interface ClientModuleSource {
+  /**
+   * The absolute path of the module.
+   */
+  path: string;
+
+  /**
+   * The browser bundle, or null to bundle the file on first use.
+   */
+  code: string | null;
+}
+
+/**
+ * A client script that knows the module it was defined in, so it can be
  * bundled with its imports.
  */
 type DefinedClientScript<P, E extends Element> = ClientScript<P, E> & {
-  readonly [ClientModulePath]: string;
+  readonly [ClientModuleInfo]: ClientModuleSource;
 };
 
 /**
@@ -32,38 +48,46 @@ type DefinedClientScript<P, E extends Element> = ClientScript<P, E> & {
  * ```
  *
  * Unlike inline scripts, the script can use the module's imports: the module
- * is bundled for the browser (with Bun.build) when it is first used. When the
- * module is bundled, this function is replaced by one that returns the script.
+ * is bundled for the browser (with Bun.build) when it is first used. When
+ * the app is compiled with `palinurus build`, the module is bundled at build
+ * time instead and `import.meta` is replaced with the bundle.
  *
  * The module is also imported in Bun, like any import. If one of its imports
  * can not load outside a browser, use `clientModule(url)` instead.
  *
  * @param meta The module's `import.meta`.
  * @param script The client script.
- * @returns The script, tagged with the module path.
+ * @returns The script, tagged with its module.
  */
 function defineClientScript<P, E extends Element = HTMLElement>(
-  meta: ImportMeta,
+  meta: ImportMeta | PrebundledModule,
   script: ClientScript<P, E>
 ): DefinedClientScript<P, E> {
-  return Object.assign(script, { [ClientModulePath]: meta.path });
+  const source: ClientModuleSource = {
+    path: meta.path,
+    code: "code" in meta ? meta.code : null
+  };
+  return Object.assign(script, { [ClientModuleInfo]: source });
 }
 
 /**
- * Gets the module path of a script created by `defineClientScript`.
+ * Gets the module of a script created by `defineClientScript`.
  * @param script The client script.
- * @returns The module path, or null for inline scripts.
+ * @returns The module, or null for inline scripts.
  */
-function getClientModulePath(script: ClientScript): string | null {
-  const path = (script as Partial<DefinedClientScript<unknown, Element>>)[
-    ClientModulePath
+function getClientModuleSource(
+  script: ClientScript
+): ClientModuleSource | null {
+  const source = (script as Partial<DefinedClientScript<unknown, Element>>)[
+    ClientModuleInfo
   ];
-  return typeof path === "string" ? path : null;
+  return source ?? null;
 }
 
 export {
-  ClientModulePath,
+  ClientModuleInfo,
+  ClientModuleSource,
   DefinedClientScript,
   defineClientScript,
-  getClientModulePath
+  getClientModuleSource
 };

@@ -1,5 +1,6 @@
 //! Types shared with JS: constructor options and size hints.
 
+use napi::bindgen_prelude::Uint8Array;
 use napi_derive::napi;
 
 pub const DEFAULT_WIDTH: u32 = 1024;
@@ -27,6 +28,10 @@ pub struct WebviewOptions {
   pub devtools: Option<bool>,
   /// Show the browser's right-click context menu. Default true.
   pub context_menu: Option<bool>,
+  /// Allow reloading the page with F5, Ctrl+R or Cmd+R. Default true.
+  pub reload: Option<bool>,
+  /// Window icon, as PNG, ICO, JPEG or BMP bytes.
+  pub icon: Option<Uint8Array>,
   /// Initial window title.
   pub title: Option<String>,
   /// Initial width in logical pixels (default 1024).
@@ -40,8 +45,9 @@ pub struct WebviewOptions {
   /// Show window decorations (default true).
   pub decorations: Option<bool>,
   /// Directory for the web view's profile data (cookies, localStorage,
-  /// cache). Defaults to the platform default, which on Windows is shared
-  /// by every app run with the same executable (for example `bun.exe`).
+  /// cache). Without one, the platform default is used, which on Windows is
+  /// shared by every app run with the same executable; the TypeScript API
+  /// always passes a per-app directory.
   pub data_directory: Option<String>,
 }
 
@@ -51,6 +57,7 @@ pub struct WebviewOptions {
 pub struct WebviewSettings {
   pub devtools: bool,
   pub context_menu: bool,
+  pub reload: bool,
   pub transparent: bool,
 }
 
@@ -59,6 +66,7 @@ impl From<&WebviewOptions> for WebviewSettings {
     Self {
       devtools: options.devtools.unwrap_or(true),
       context_menu: options.context_menu.unwrap_or(true),
+      reload: options.reload.unwrap_or(true),
       transparent: options.transparent.unwrap_or(false),
     }
   }

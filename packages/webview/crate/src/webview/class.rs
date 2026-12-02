@@ -3,7 +3,10 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use napi::{bindgen_prelude::BigInt, Result};
+use napi::{
+  bindgen_prelude::{BigInt, Uint8Array},
+  Result,
+};
 use napi_derive::napi;
 use tao::{dpi::LogicalSize, window::WindowBuilder};
 
@@ -11,6 +14,7 @@ use super::{registry, WebviewState};
 use crate::{
   error::to_napi,
   event_loop::with_event_loop,
+  icon,
   options::{SizeHint, WebviewOptions, WebviewSettings, DEFAULT_HEIGHT, DEFAULT_WIDTH},
   platform,
 };
@@ -29,6 +33,8 @@ impl NativeWebview {
     let width = options.width.unwrap_or(DEFAULT_WIDTH);
     let height = options.height.unwrap_or(DEFAULT_HEIGHT);
     let settings = WebviewSettings::from(&options);
+    // Decode the icon first, so a bad image fails before a window opens
+    let window_icon = options.icon.as_deref().map(icon::decode).transpose()?;
 
     let window = with_event_loop(|event_loop| {
       WindowBuilder::new()
@@ -39,6 +45,10 @@ impl NativeWebview {
         .build(event_loop)
     })
     .map_err(to_napi)?;
+
+    if let Some(window_icon) = window_icon {
+      icon::apply(&window, window_icon);
+    }
 
     let data_directory = options.data_directory.map(std::path::PathBuf::from);
     let state = WebviewState::new(window, settings, data_directory);
@@ -82,6 +92,14 @@ impl NativeWebview {
   pub fn set_size(&self, width: u32, height: u32, hint: Option<SizeHint>) -> Result<()> {
     let hint = hint.unwrap_or(SizeHint::None);
     self.state.borrow().set_size(width, height, hint)
+  }
+
+  /// Set the window icon from PNG, ICO, JPEG or BMP bytes.
+  #[napi]
+  pub fn set_icon(&self, image: Uint8Array) -> Result<()> {
+    let window_icon = icon::decode(&image)?;
+    icon::apply(self.state.borrow().window()?, window_icon);
+    Ok(())
   }
 
   #[napi]

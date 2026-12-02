@@ -47,11 +47,21 @@ function App() {
 }
 
 // A private profile, so other webview apps can not interfere
-// A private profile, so other webview apps can not interfere
 const webview = new ReactWebview({
   title: "react smoke",
   dataDirectory: mkdtempSync(join(tmpdir(), "rwv-smoke-"))
 });
+
+// Record focus() calls: whether the element actually gets focus depends on
+// the window being in the foreground, which a test can not guarantee
+webview.init(`
+  window.__focusCalls = [];
+  const focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (...args) {
+    window.__focusCalls.push(this.id);
+    return focus.apply(this, args);
+  };
+`);
 
 // Evaluates an expression in the page and resolves with its value
 const pending = new Map<number, (value: unknown) => void>();
@@ -81,7 +91,7 @@ const snapshot = () =>
     done: document.querySelector("#done")?.getAttribute("style"),
     echo: document.querySelector("#echo")?.textContent,
     input: document.querySelector("#in")?.value,
-    focused: document.activeElement?.id,
+    focused: window.__focusCalls.includes("in") ? "in" : "",
     className: document.querySelector(".app") !== null,
     svg: document.querySelector("svg")?.namespaceURI,
     stroke: document.querySelector("circle")?.getAttribute("stroke-width")

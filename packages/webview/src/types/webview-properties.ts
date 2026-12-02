@@ -17,6 +17,20 @@ interface WebviewProperties {
   contextMenu: boolean;
 
   /**
+   * Whether the page can be reloaded with F5, Ctrl+R or Cmd+R (with or
+   * without Shift). The "Reload" item of the context menu is not affected;
+   * hide the menu with `contextMenu: false`.
+   */
+  reload: boolean;
+
+  /**
+   * The window icon, as the bytes of a PNG, ICO, JPEG or BMP image, such as
+   * `await Bun.file("icon.png").bytes()`. On Windows it is also the taskbar
+   * icon. macOS has no window icons, the Dock shows the application's icon.
+   */
+  icon: Uint8Array | null;
+
+  /**
    * The initial title of the window.
    */
   title: string;

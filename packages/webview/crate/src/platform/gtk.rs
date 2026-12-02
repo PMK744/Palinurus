@@ -1,5 +1,7 @@
 //! Linux and BSDs (WebKitGTK).
 
+use std::time::Duration;
+
 use napi::{Error, Result};
 use tao::{platform::unix::WindowExtUnix, window::Window};
 use wry::{WebView, WebViewBuilder, WebViewBuilderExtUnix};
@@ -23,6 +25,11 @@ pub fn apply_settings<'a>(
   } else {
     builder.with_initialization_script(DISABLE_CONTEXT_MENU_JS)
   }
+}
+
+/// tao's own wait is used on this platform.
+pub fn wait_for_events(_wait: Duration) -> bool {
+  false
 }
 
 pub fn window_handle(window: &Window) -> i64 {
