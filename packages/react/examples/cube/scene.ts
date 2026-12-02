@@ -11,6 +11,10 @@ export interface SceneProps {
   speed: number;
   paused: boolean;
   /**
+   * Frames per second to draw at most, or 0 for as fast as possible.
+   */
+  fpsLimit: number;
+  /**
    * The GLSL sources, from shaders.ts. Passed as props because the script
    * can't import them. Read once, when the script starts.
    */
@@ -205,7 +209,23 @@ export const scene: ClientScript<SceneProps, HTMLCanvasElement> = (
   let frames = 0;
   let reported = last;
 
+  // When the next frame is due, under a frame limit
+  let due = 0;
+
   const render = (now: number) => {
+    frame = requestAnimationFrame(render);
+
+    // Frame limit: skip callbacks until the next frame is due. Due times
+    // advance by exact steps so the average rate matches the limit; after a
+    // stall they restart from now instead of drawing a burst to catch up.
+    const limit = context.props.fpsLimit;
+    if (limit > 0) {
+      const interval = 1000 / limit;
+      // Half a millisecond early is close enough, given callback jitter
+      if (now < due - 0.5) return;
+      due = now - due > interval ? now + interval : due + interval;
+    }
+
     // Always the latest props from Bun
     if (!context.props.paused)
       angle += ((now - last) / 1000) * context.props.speed;
@@ -236,8 +256,6 @@ export const scene: ClientScript<SceneProps, HTMLCanvasElement> = (
       frames = 0;
       reported = now;
     }
-
-    frame = requestAnimationFrame(render);
   };
   frame = requestAnimationFrame(render);
 

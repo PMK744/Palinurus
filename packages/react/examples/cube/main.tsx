@@ -25,6 +25,7 @@ const css = `
     font: inherit; color: inherit; cursor: pointer;
     background: #1e2a20; border: 1px solid #3c5a3e; border-radius: 4px; padding: 2px 8px;
   }
+  .hud button.on { background: #3c5a3e; color: #fff; }
 `;
 
 // requestAnimationFrame is tied to the display refresh rate by default. These
@@ -32,6 +33,10 @@ const css = `
 // set before the web view starts, and only apply on Windows (WebView2).
 process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS =
   "--disable-gpu-vsync --disable-frame-rate-limit";
+
+// The frame cap the cube starts with: frames per second, or 0 for no cap
+const DefaultFpsLimit = 60;
+const FpsLimits = [30, 60, 120, 144, 165, 240, 0];
 
 const window = new ReactWebview({
   title: "Spinning Cube - WebGL2",
@@ -49,12 +54,13 @@ const Cube = () => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [speed, setSpeed] = useState(1.2);
   const [paused, setPaused] = useState(false);
+  const [fpsLimit, setFpsLimit] = useState(DefaultFpsLimit);
   const [stats, setStats] = useState<SceneStats>({ fps: 0, frameMs: 0 });
 
   useClientScript(
     canvas,
     scene,
-    { speed, paused, shaders },
+    { speed, paused, fpsLimit, shaders },
     {
       onMessage: (data: SceneStats) => setStats(data),
     },
@@ -77,6 +83,18 @@ const Cube = () => {
             value={speed}
             onChange={(event) => setSpeed(Number(event.target.value))}
           />
+        </p>
+        <p>
+          cap
+          {FpsLimits.map((limit) => (
+            <button
+              key={limit}
+              className={limit === fpsLimit ? "on" : undefined}
+              onClick={() => setFpsLimit(limit)}
+            >
+              {limit || "∞"}
+            </button>
+          ))}
         </p>
       </div>
     </>
