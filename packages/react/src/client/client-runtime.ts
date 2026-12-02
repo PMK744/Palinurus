@@ -1,4 +1,4 @@
-import type { Namespace, OperationCode } from "../enums";
+import type { Namespace, OperationCode, ScriptKind } from "../enums";
 import type { EventPayload, EventTargetSnapshot, Operation } from "../types";
 
 /**
@@ -11,6 +11,7 @@ import type { EventPayload, EventTargetSnapshot, Operation } from "../types";
  *
  * @param codes The `OperationCode` enum.
  * @param namespaces The `Namespace` enum.
+ * @param kinds The `ScriptKind` enum.
  * @param selector The CSS selector of the root element.
  * @param nonBubbling The native events that only reach their target.
  * @param bindings The names of the host functions to call.
@@ -18,9 +19,10 @@ import type { EventPayload, EventTargetSnapshot, Operation } from "../types";
 function clientRuntime(
   codes: typeof OperationCode,
   namespaces: typeof Namespace,
+  kinds: typeof ScriptKind,
   selector: string,
   nonBubbling: Array<string>,
-  bindings: { Ready: string; Event: string }
+  bindings: { Ready: string; Event: string; Script: string }
 ): void {
   const page = window as unknown as Record<string, unknown>;
   if (page.__rwr) return;
@@ -35,6 +37,28 @@ function clientRuntime(
 
   // The input values sent to the host, used to skip their echoes
   const sentValues = new WeakMap<Element, Array<string>>();
+
+  /**
+   * A client script attached to an element.
+   */
+  interface AttachedScript {
+    props: unknown;
+    disposed: boolean;
+    handle: { update?(props: unknown): void; dispose?(): void } | null;
+  }
+
+  /**
+   * A client script function, as defined by the host.
+   */
+  type ScriptFunction = (
+    element: Element,
+    context: { readonly props: unknown; send(data: unknown): void }
+  ) => AttachedScript["handle"] | void;
+
+  // The client scripts defined by the host, and the scripts attached to
+  // elements, keyed by renderer identifier then attachment key
+  const scripts = new Map<string, Promise<ScriptFunction>>();
+  const attached = new Map<number, Map<string, AttachedScript>>();
 
   let root: Element | null = null;
 
@@ -56,12 +80,134 @@ function clientRuntime(
   }
 
   /**
-   * Forgets a removed node and its descendants.
+   * Forgets a removed node and its descendants, disposing their scripts.
    */
   function forget(node: Node): void {
     const id = ids.get(node);
-    if (id !== undefined) nodes.delete(id);
+    if (id !== undefined) {
+      nodes.delete(id);
+      detachAll(id);
+    }
     node.childNodes.forEach(forget);
+  }
+
+  /**
+   * Reports a client script error to the host, which logs it.
+   */
+  function reportScriptError(id: number, key: string, error: unknown): void {
+    console.error(error);
+    const message =
+      error instanceof Error ? (error.stack ?? error.message) : String(error);
+    callHost(bindings.Script, { id, key, error: message });
+  }
+
+  /**
+   * Defines a client script sent by the host.
+   */
+  function defineScript(id: string, kind: ScriptKind, code: string): void {
+    // Inline scripts are function expressions
+    if (kind === kinds.Inline) {
+      scripts.set(
+        id,
+        new Promise<ScriptFunction>((resolve) =>
+          resolve((0, eval)(`(${code})`))
+        )
+      );
+      return;
+    }
+
+    // Modules are imported, their default export is the script
+    const url = URL.createObjectURL(
+      new Blob([code], { type: "text/javascript" })
+    );
+    scripts.set(
+      id,
+      import(url).then((module: { default?: ScriptFunction }) => {
+        URL.revokeObjectURL(url);
+        if (typeof module.default !== "function") {
+          throw new Error(`The client module ${id} has no default export.`);
+        }
+        return module.default;
+      })
+    );
+  }
+
+  /**
+   * Runs a client script against an element.
+   */
+  function attachScript(
+    id: number,
+    key: string,
+    script: string,
+    props: unknown
+  ): void {
+    const element = get(id) as Element;
+
+    // Replace an existing attachment with the same key
+    detachScript(id, key);
+    const instance: AttachedScript = { props, disposed: false, handle: null };
+    const forElement = attached.get(id) ?? new Map<string, AttachedScript>();
+    forElement.set(key, instance);
+    attached.set(id, forElement);
+
+    // Run the script once it is defined, modules load asynchronously
+    const definition =
+      scripts.get(script) ??
+      Promise.reject(new Error(`Unknown client script ${script}.`));
+    definition
+      .then((run) => {
+        if (instance.disposed) return;
+        const context = {
+          get props() {
+            return instance.props;
+          },
+          send: (data: unknown) => callHost(bindings.Script, { id, key, data })
+        };
+        instance.handle = run(element, context) ?? null;
+      })
+      .catch((error: unknown) => reportScriptError(id, key, error));
+  }
+
+  /**
+   * Sends new props to an attached client script.
+   */
+  function updateScript(id: number, key: string, props: unknown): void {
+    const instance = attached.get(id)?.get(key);
+    if (!instance) return;
+    instance.props = props;
+    try {
+      instance.handle?.update?.(props);
+    } catch (error) {
+      reportScriptError(id, key, error);
+    }
+  }
+
+  /**
+   * Disposes a client script attached to an element.
+   */
+  function detachScript(id: number, key: string): void {
+    const forElement = attached.get(id);
+    const instance = forElement?.get(key);
+    if (!forElement || !instance) return;
+
+    forElement.delete(key);
+    if (forElement.size === 0) attached.delete(id);
+
+    instance.disposed = true;
+    try {
+      instance.handle?.dispose?.();
+    } catch (error) {
+      reportScriptError(id, key, error);
+    }
+  }
+
+  /**
+   * Disposes every client script attached to an element.
+   */
+  function detachAll(id: number): void {
+    for (const key of [...(attached.get(id)?.keys() ?? [])]) {
+      detachScript(id, key);
+    }
   }
 
   /**
@@ -94,92 +240,107 @@ function clientRuntime(
   }
 
   /**
-   * Applies a batch of operations from the host.
+   * Applies one operation from the host.
    */
-  function apply(operations: Array<Operation>): void {
-    for (const op of operations) {
-      switch (op[0]) {
-        case codes.Clear: {
-          container().replaceChildren();
-          nodes.clear();
-          break;
-        }
-        case codes.Create: {
-          const [, id, tag, namespace] = op;
-          const element =
-            namespace === namespaces.Svg
-              ? document.createElementNS("http://www.w3.org/2000/svg", tag)
-              : namespace === namespaces.MathMl
-                ? document.createElementNS(
-                    "http://www.w3.org/1998/Math/MathML",
-                    tag
-                  )
-                : document.createElement(tag);
-          nodes.set(id, element);
-          ids.set(element, id);
-          break;
-        }
-        case codes.CreateText: {
-          const [, id, text] = op;
-          const node = document.createTextNode(text);
-          nodes.set(id, node);
-          ids.set(node, id);
-          break;
-        }
-        case codes.Append: {
-          get(op[1]).appendChild(get(op[2]));
-          break;
-        }
-        case codes.Insert: {
-          get(op[1]).insertBefore(get(op[2]), get(op[3]));
-          break;
-        }
-        case codes.Remove: {
-          const child = get(op[2]);
-          get(op[1]).removeChild(child);
-          forget(child);
-          break;
-        }
-        case codes.SetAttribute: {
-          (get(op[1]) as Element).setAttribute(op[2], op[3]);
-          break;
-        }
-        case codes.RemoveAttribute: {
-          (get(op[1]) as Element).removeAttribute(op[2]);
-          break;
-        }
-        case codes.SetProperty: {
-          setProperty(get(op[1]) as Element, op[2], op[3]);
-          break;
-        }
-        case codes.SetStyle: {
-          (get(op[1]) as HTMLElement).style.setProperty(op[2], op[3]);
-          break;
-        }
-        case codes.SetText: {
-          (get(op[1]) as Text).data = op[2];
-          break;
-        }
-        case codes.Listen: {
-          const element = get(op[1]) as Element;
-          const types = listeners.get(element) ?? new Set<string>();
-          types.add(op[2]);
-          listeners.set(element, types);
-          listen(op[2]);
-          break;
-        }
-        case codes.Unlisten: {
-          listeners.get(get(op[1]) as Element)?.delete(op[2]);
-          break;
-        }
-        case codes.Call: {
-          const element = get(op[1]) as unknown as Record<
-            string,
-            (...args: Array<unknown>) => void
-          >;
-          element[op[2]]?.(...op[3]);
-          break;
-        }
+  function applyOne(op: Operation): void {
+    switch (op[0]) {
+      case codes.Clear: {
+        for (const id of [...attached.keys()]) detachAll(id);
+        container().replaceChildren();
+        nodes.clear();
+        break;
+      }
+      case codes.Create: {
+        const [, id, tag, namespace] = op;
+        const element =
+          namespace === namespaces.Svg
+            ? document.createElementNS("http://www.w3.org/2000/svg", tag)
+            : namespace === namespaces.MathMl
+              ? document.createElementNS(
+                  "http://www.w3.org/1998/Math/MathML",
+                  tag
+                )
+              : document.createElement(tag);
+        nodes.set(id, element);
+        ids.set(element, id);
+        break;
+      }
+      case codes.CreateText: {
+        const [, id, text] = op;
+        const node = document.createTextNode(text);
+        nodes.set(id, node);
+        ids.set(node, id);
+        break;
+      }
+      case codes.Append: {
+        get(op[1]).appendChild(get(op[2]));
+        break;
+      }
+      case codes.Insert: {
+        get(op[1]).insertBefore(get(op[2]), get(op[3]));
+        break;
+      }
+      case codes.Remove: {
+        const child = get(op[2]);
+        get(op[1]).removeChild(child);
+        forget(child);
+        break;
+      }
+      case codes.SetAttribute: {
+        (get(op[1]) as Element).setAttribute(op[2], op[3]);
+        break;
+      }
+      case codes.RemoveAttribute: {
+        (get(op[1]) as Element).removeAttribute(op[2]);
+        break;
+      }
+      case codes.SetProperty: {
+        setProperty(get(op[1]) as Element, op[2], op[3]);
+        break;
+      }
+      case codes.SetStyle: {
+        (get(op[1]) as HTMLElement).style.setProperty(op[2], op[3]);
+        break;
+      }
+      case codes.SetText: {
+        (get(op[1]) as Text).data = op[2];
+        break;
+      }
+      case codes.Listen: {
+        const element = get(op[1]) as Element;
+        const types = listeners.get(element) ?? new Set<string>();
+        types.add(op[2]);
+        listeners.set(element, types);
+        listen(op[2]);
+        break;
+      }
+      case codes.Unlisten: {
+        listeners.get(get(op[1]) as Element)?.delete(op[2]);
+        break;
+      }
+      case codes.Call: {
+        const element = get(op[1]) as unknown as Record<
+          string,
+          (...args: Array<unknown>) => void
+        >;
+        element[op[2]]?.(...op[3]);
+        break;
+      }
+      case codes.DefineScript: {
+        defineScript(op[1], op[2], op[3]);
+        break;
+      }
+      case codes.AttachScript: {
+        attachScript(op[1], op[2], op[3], op[4]);
+        break;
+      }
+      case codes.UpdateScript: {
+        updateScript(op[1], op[2], op[3]);
+        break;
+      }
+      case codes.DetachScript: {
+        detachScript(op[1], op[2]);
+        break;
       }
     }
   }
@@ -300,6 +461,20 @@ function clientRuntime(
       result.selectedIndex = Number(element.selectedIndex);
 
     return result;
+  }
+
+  /**
+   * Applies a batch of operations from the host. A failing operation is
+   * logged and skipped, so it can not drop the rest of the batch.
+   */
+  function apply(operations: Array<Operation>): void {
+    for (const op of operations) {
+      try {
+        applyOne(op);
+      } catch (error) {
+        console.error("Failed to apply operation", op, error);
+      }
+    }
   }
 
   // Expose the runtime to the host

@@ -38,8 +38,9 @@ interface WebviewProperties {
 
   /**
    * The directory where the web view keeps its profile data, such as cookies,
-   * localStorage and cache. When null, the platform default is used, which on
-   * Windows is shared by every app started with the same executable.
+   * localStorage and cache. When null, each app gets its own folder in the
+   * platform's application data directory, keyed by its entry script (see
+   * `AppDataDirectory`).
    */
   dataDirectory: string | null;
 }

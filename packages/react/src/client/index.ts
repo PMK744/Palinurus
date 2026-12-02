@@ -1,3 +1,3 @@
 export * from "./client-runtime";
-export * from "./client-script";
+export * from "./page-script";
 export * from "./client-document";

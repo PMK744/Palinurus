@@ -3,8 +3,33 @@ import { PropDiffer, StyleConverter } from "../props";
 
 import { HostParent } from "./host-parent";
 
-import type { HostProps } from "../types";
+import type { HostProps, PreparedScript } from "../types";
 import type { HostContainer } from "./host-container";
+
+/**
+ * A client script attached to an element.
+ */
+interface ScriptAttachment {
+  /**
+   * The prepared script.
+   */
+  script: PreparedScript;
+
+  /**
+   * The latest props, as JSON, used to skip unchanged updates.
+   */
+  json: string;
+
+  /**
+   * The latest props.
+   */
+  props: unknown;
+
+  /**
+   * Called with messages the script sends.
+   */
+  onMessage: (data: unknown) => void;
+}
 
 /**
  * Represents an element, such as a `<div>`.
@@ -32,6 +57,11 @@ class HostElement extends HostParent {
    * Whether the element is hidden by a suspended boundary.
    */
   public hidden = false;
+
+  /**
+   * The client scripts attached to the element, keyed by attachment key.
+   */
+  public readonly scripts = new Map<string, ScriptAttachment>();
 
   /**
    * The upper-case tag name, like `HTMLElement.tagName`.
@@ -79,8 +109,14 @@ class HostElement extends HostParent {
     for (const operation of operations) this.send(operation);
 
     // Re-apply the hidden state
-    if (this.hidden)
+    if (this.hidden) {
       this.send([OperationCode.SetStyle, this.id, "display", "none"]);
+    }
+
+    // Re-attach the client scripts, after the props they may rely on
+    for (const [key, attachment] of this.scripts) {
+      this.sendAttach(key, attachment);
+    }
   }
 
   public override unmount(): void {
@@ -122,6 +158,69 @@ class HostElement extends HostParent {
       ? "none"
       : StyleConverter.value("display", style?.display);
     this.send([OperationCode.SetStyle, this.id, "display", display]);
+  }
+
+  /**
+   * Attaches a client script to the element.
+   * @param key The attachment key, unique per element.
+   * @param script The prepared script.
+   * @param props The initial props of the script.
+   * @param onMessage Called with messages the script sends.
+   */
+  public attachScript(
+    key: string,
+    script: PreparedScript,
+    props: unknown,
+    onMessage: (data: unknown) => void
+  ): void {
+    const json = JSON.stringify(props);
+    const attachment = { script, json, props, onMessage };
+    this.scripts.set(key, attachment);
+    this.sendAttach(key, attachment);
+  }
+
+  /**
+   * Sends new props to an attached client script, if they changed.
+   * @param key The attachment key.
+   * @param props The new props.
+   */
+  public updateScript(key: string, props: unknown): void {
+    const attachment = this.scripts.get(key);
+    if (!attachment) return;
+
+    // Skip props that serialize the same
+    const json = JSON.stringify(props);
+    if (json === attachment.json) return;
+
+    attachment.json = json;
+    attachment.props = props;
+    this.send([OperationCode.UpdateScript, this.id, key, props]);
+  }
+
+  /**
+   * Detaches a client script, disposing it in the page.
+   * @param key The attachment key.
+   */
+  public detachScript(key: string): void {
+    if (!this.scripts.delete(key)) return;
+    this.send([OperationCode.DetachScript, this.id, key]);
+  }
+
+  /**
+   * Sends a client script attachment to the page, defining the script first.
+   * @param key The attachment key.
+   * @param attachment The attachment.
+   */
+  private sendAttach(key: string, attachment: ScriptAttachment): void {
+    if (!this.mounted) return;
+    this.container.defineScript(attachment.script);
+    this.send([
+      OperationCode.AttachScript,
+      this.id,
+      key,
+      attachment.script.id,
+      attachment.props
+    ]);
   }
 
   /**
@@ -170,4 +269,4 @@ class HostElement extends HostParent {
   }
 }
 
-export { HostElement };
+export { HostElement, ScriptAttachment };

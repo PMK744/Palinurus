@@ -1,6 +1,7 @@
 import { DefaultWebviewProperties } from "../constants";
 import { IpcCodec } from "../ipc";
 import { NativeWebview } from "../native";
+import { AppDataDirectory } from "../paths";
 import { Scheduler } from "../scheduler";
 
 import type {
@@ -87,7 +88,8 @@ class Webview {
       hint: size.hint as number,
       transparent,
       decorations,
-      dataDirectory: dataDirectory ?? undefined
+      // Give each app its own profile unless one is set
+      dataDirectory: dataDirectory ?? AppDataDirectory.resolve()
     });
   }
 

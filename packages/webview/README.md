@@ -79,9 +79,12 @@ WebKitGTK 4.1 dev packages wry needs.
 
 - `new Webview(Partial<WebviewProperties>)`, merged over `DefaultWebviewProperties`.
 - `setTitle()`/`setSize()` methods instead of `title`/`size` setters.
-- `dataDirectory` sets the profile folder (cookies, localStorage, cache). By
-  default WebView2 shares one folder per executable, so every Bun app shares
-  `~/.bun/bin/bun.exe.WebView2`; give real apps their own folder.
+- Each app gets its own profile folder (cookies, localStorage, cache) in the
+  platform's app data directory, named after its entry script
+  (`%LOCALAPPDATA%\palinurus\<app>-<hash>` on Windows). WebView2's own default
+  is one folder per executable, which every Bun app would share, and two apps
+  that start the browser with different settings then fail with "resource in
+  use". Set `dataDirectory` to choose the folder yourself.
 - If the web view fails to start, `run()` rejects with the reason.
 - `debug` is replaced by `devtools` (default `true`); `contextMenu: false` hides
   the browser's right-click menu (native on Windows, a `contextmenu` init script

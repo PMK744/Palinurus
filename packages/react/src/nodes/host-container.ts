@@ -3,7 +3,7 @@ import { OperationCode } from "../enums";
 
 import { HostParent } from "./host-parent";
 
-import type { Operation } from "../types";
+import type { Operation, PreparedScript } from "../types";
 import type { HostElement } from "./host-element";
 
 /**
@@ -42,6 +42,11 @@ class HostContainer extends HostParent {
    * The mounted elements, keyed by renderer identifier.
    */
   public readonly elements = new Map<number, HostElement>();
+
+  /**
+   * The client scripts the current page has been sent.
+   */
+  private readonly definedScripts = new Set<string>();
 
   /**
    * Creates a new root container.
@@ -84,12 +89,28 @@ class HostContainer extends HostParent {
     // Forget what the previous page had
     this.unmount();
     this.queue = [];
+    this.definedScripts.clear();
 
     // Recreate the tree from scratch
     this.mounted = true;
     this.send([OperationCode.Clear]);
     this.mountChildren();
     this.flush();
+  }
+
+  /**
+   * Sends a client script to the page, unless it already has it.
+   * @param script The prepared script.
+   */
+  public defineScript(script: PreparedScript): void {
+    if (!this.mounted || this.definedScripts.has(script.id)) return;
+    this.definedScripts.add(script.id);
+    this.enqueue([
+      OperationCode.DefineScript,
+      script.id,
+      script.kind,
+      script.code
+    ]);
   }
 
   /**

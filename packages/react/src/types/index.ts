@@ -5,3 +5,4 @@ export * from "./event-payload";
 export * from "./root-properties";
 export * from "./document-properties";
 export * from "./react-webview-properties";
+export * from "./client-script";

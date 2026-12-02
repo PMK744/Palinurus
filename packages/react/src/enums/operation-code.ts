@@ -71,7 +71,27 @@ enum OperationCode {
   /**
    * Calls a method of an element, such as `focus`.
    */
-  Call
+  Call,
+
+  /**
+   * Defines a client script, so elements can attach it.
+   */
+  DefineScript,
+
+  /**
+   * Runs a client script against an element.
+   */
+  AttachScript,
+
+  /**
+   * Sends new props to a client script attached to an element.
+   */
+  UpdateScript,
+
+  /**
+   * Disposes a client script attached to an element.
+   */
+  DetachScript
 }
 
 export { OperationCode };

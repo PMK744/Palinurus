@@ -1,4 +1,4 @@
-import { Namespace, OperationCode } from "../enums";
+import { Namespace, OperationCode, ScriptKind } from "../enums";
 
 /**
  * An operation sent from the host renderer to the page runtime.
@@ -18,11 +18,21 @@ type Operation =
   | [code: OperationCode.SetText, id: number, text: string]
   | [code: OperationCode.Listen, id: number, type: string]
   | [code: OperationCode.Unlisten, id: number, type: string]
+  | [code: OperationCode.Call, id: number, method: string, args: Array<unknown>]
   | [
-      code: OperationCode.Call,
+      code: OperationCode.DefineScript,
+      script: string,
+      kind: ScriptKind,
+      code: string
+    ]
+  | [
+      code: OperationCode.AttachScript,
       id: number,
-      method: string,
-      args: Array<unknown>
-    ];
+      key: string,
+      script: string,
+      props: unknown
+    ]
+  | [code: OperationCode.UpdateScript, id: number, key: string, props: unknown]
+  | [code: OperationCode.DetachScript, id: number, key: string];
 
 export { Operation };

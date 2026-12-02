@@ -10,7 +10,12 @@ const Bindings = {
   /**
    * Called for every event with a React listener.
    */
-  Event: "__rwr_event"
+  Event: "__rwr_event",
+
+  /**
+   * Called when a client script sends a message, or fails.
+   */
+  Script: "__rwr_script"
 } as const;
 
 export { Bindings };

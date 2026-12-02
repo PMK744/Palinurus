@@ -1,14 +1,14 @@
 import { Bindings, NonBubblingEvents } from "../constants";
-import { Namespace, OperationCode } from "../enums";
+import { Namespace, OperationCode, ScriptKind } from "../enums";
 
 import { clientRuntime } from "./client-runtime";
 
 import type { Operation } from "../types";
 
 /**
- * Builds the scripts evaluated in the page.
+ * Builds the scripts the renderer evaluates in the page.
  */
-class ClientScript {
+class PageScript {
   /**
    * Builds the script that installs the page runtime.
    * @param selector The CSS selector of the root element.
@@ -19,6 +19,7 @@ class ClientScript {
     const args = [
       OperationCode,
       Namespace,
+      ScriptKind,
       selector,
       NonBubblingEvents,
       Bindings
@@ -39,4 +40,4 @@ class ClientScript {
   }
 }
 
-export { ClientScript };
+export { PageScript };

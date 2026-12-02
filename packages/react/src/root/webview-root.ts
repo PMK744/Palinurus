@@ -1,14 +1,14 @@
 import { ConcurrentRoot } from "react-reconciler/constants";
 
 import { Bindings, DefaultRootProperties } from "../constants";
-import { ClientScript } from "../client";
+import { PageScript } from "../client";
 import { EventDispatcher } from "../events";
 import { HostContainer } from "../nodes";
 import { Reconciler } from "../renderer";
 
 import type { ReactNode } from "react";
 import type { Webview } from "@palinurus/webview";
-import type { EventPayload, RootProperties } from "../types";
+import type { EventPayload, RootProperties, ScriptMessage } from "../types";
 
 /**
  * Renders React elements, running in Bun, into a webview.
@@ -56,7 +56,7 @@ class WebviewRoot {
 
     // Create the container, sending its operations to the page
     this.container = new HostContainer((operations) =>
-      this.webview.eval(ClientScript.apply(operations))
+      this.webview.eval(PageScript.apply(operations))
     );
     this.dispatcher = new EventDispatcher(this.container);
 
@@ -78,7 +78,7 @@ class WebviewRoot {
 
     // Listen for the page runtime, then install it
     this.bindPage();
-    this.webview.init(ClientScript.runtime(this.properties.selector));
+    this.webview.init(PageScript.runtime(this.properties.selector));
   }
 
   /**
@@ -111,6 +111,33 @@ class WebviewRoot {
       this.webview.return(id, 0, "");
       this.dispatcher.dispatch(args[0] as EventPayload);
     });
+
+    // A client script sent a message, or failed
+    this.webview.bindRaw(Bindings.Script, (id, args) => {
+      this.webview.return(id, 0, "");
+      this.onScriptMessage(args[0] as ScriptMessage);
+    });
+  }
+
+  /**
+   * Routes a client script message to the component that attached it.
+   * @param message The message sent from the page.
+   */
+  private onScriptMessage(message: ScriptMessage): void {
+    const element = this.container.elements.get(message.id);
+
+    // Report script errors, the page console is not visible
+    if (message.error !== undefined) {
+      const tag = element ? `<${element.type}>` : `element ${message.id}`;
+      console.error(`Client script failed on ${tag}:\n${message.error}`);
+      return;
+    }
+
+    try {
+      element?.scripts.get(message.key)?.onMessage(message.data);
+    } catch (reason) {
+      console.error(reason);
+    }
   }
 }
 

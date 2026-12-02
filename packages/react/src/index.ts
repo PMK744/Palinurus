@@ -6,5 +6,7 @@ export * from "./props";
 export * from "./events";
 export * from "./client";
 export * from "./renderer";
+export * from "./scripts";
+export * from "./hooks";
 export * from "./root";
 export * from "./webview";
