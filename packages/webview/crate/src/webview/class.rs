@@ -8,7 +8,10 @@ use napi::{
   Result,
 };
 use napi_derive::napi;
-use tao::{dpi::LogicalSize, window::WindowBuilder};
+use tao::{
+  dpi::LogicalSize,
+  window::{Fullscreen, WindowBuilder},
+};
 
 use super::{registry, WebviewState};
 use crate::{
@@ -42,6 +45,12 @@ impl NativeWebview {
         .with_inner_size(LogicalSize::new(f64::from(width), f64::from(height)))
         .with_transparent(settings.transparent)
         .with_decorations(options.decorations.unwrap_or(true))
+        .with_fullscreen(
+          options
+            .fullscreen
+            .unwrap_or(false)
+            .then_some(Fullscreen::Borderless(None)),
+        )
         .build(event_loop)
     })
     .map_err(to_napi)?;
@@ -100,6 +109,18 @@ impl NativeWebview {
     let window_icon = icon::decode(&image)?;
     icon::apply(self.state.borrow().window()?, window_icon);
     Ok(())
+  }
+
+  /// Whether the window is in fullscreen.
+  #[napi(getter)]
+  pub fn is_fullscreen(&self) -> bool {
+    self.state.borrow().is_fullscreen()
+  }
+
+  /// Put the window in borderless fullscreen, or restore it.
+  #[napi]
+  pub fn set_fullscreen(&self, enabled: bool) -> Result<()> {
+    self.state.borrow().set_fullscreen(enabled)
   }
 
   #[napi]

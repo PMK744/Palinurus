@@ -3,7 +3,7 @@
 // through props and shows the frame rate the page reports back.
 import { useRef, useState } from "react";
 
-import { ReactWebview, useClientScript } from "@palinurus/react";
+import { ReactWebview, useClientScript } from "../../src";
 import { SizeHint } from "@palinurus/webview";
 
 import { scene, type SceneStats } from "./scene";
@@ -42,6 +42,8 @@ const window = new ReactWebview({
   title: "Spinning Cube - WebGL2",
   contextMenu: false,
   reload: false,
+  devtools: false,
+  allowFullscreen: true,
   size: {
     hint: SizeHint.Fixed,
     width: 800,
@@ -102,5 +104,6 @@ const Cube = () => {
 };
 
 window.render(<Cube />);
+window.setFullscreen(true);
 
 await window.run();

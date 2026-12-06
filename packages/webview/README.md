@@ -81,7 +81,7 @@ bun run build         # release build into native/
 bun run build:debug
 bun run check         # clippy + tsc
 bun run format        # prettier (serenity style: double quotes, no trailing commas)
-bun run test          # tests/smoke.ts (round trip) and tests/options.ts (icon, reload)
+bun run test          # tests/smoke.ts (round trip) and tests/options.ts (icon, shortcuts, fullscreen)
 bun examples/bind.ts
 ```
 
@@ -108,7 +108,20 @@ WebKitGTK 4.1 dev packages wry needs.
   `await Bun.file("icon.png").bytes()`), decoded in Rust. It is the window icon,
   and also the taskbar icon on Windows. macOS has no window icons. `setIcon()`
   changes it later.
-- `reload: false` blocks F5, Ctrl+R and Cmd+R (with or without Shift) with a
-  keydown listener that runs before the page's own. The context menu's
-  "Reload" item still works; hide the menu with `contextMenu: false`.
+- `reload: false` blocks F5, Ctrl+R and Cmd+R, and `find: false` blocks the find
+  bar (F3, Ctrl+F, Cmd+F, Ctrl+G), each with or without Shift. A keydown
+  listener that runs before the page's own cancels the browser's default
+  action. It doesn't stop the event, so page listeners and React `onKeyDown`
+  still receive the keys. The context menu's "Reload" item still works; hide
+  the menu with `contextMenu: false`.
+- `fullscreen: true` starts the window in borderless fullscreen;
+  `setFullscreen()` and `isFullscreen` control it later.
+- `allowFullscreen` (default `true`) lets the page's Fullscreen API
+  (`element.requestFullscreen()`, a video's fullscreen button) put the whole
+  window in fullscreen. Leaving page fullscreen (Esc, `exitFullscreen()`)
+  restores the window, and `setFullscreen(false)` also exits page fullscreen.
+  With `false` the page can't enter fullscreen, like an iframe without
+  `allowfullscreen`. Following the page into fullscreen is implemented for
+  WebView2 (Windows); WebKitGTK fullscreens the window itself; it isn't wired
+  up for macOS yet.
 - Errors thrown from bound functions reject with `{ name, message }`.

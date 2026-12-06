@@ -115,6 +115,7 @@ pub fn pump_events(wait_ms: Option<u32>) -> Result<u32> {
       state.close();
     }
     if !state.is_closed() {
+      state.apply_fullscreen_request();
       open += 1;
     }
   }

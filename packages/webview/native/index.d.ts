@@ -17,6 +17,10 @@ export declare class NativeWebview {
   setSize(width: number, height: number, hint?: SizeHint | undefined | null): void
   /** Set the window icon from PNG, ICO, JPEG or BMP bytes. */
   setIcon(image: Uint8Array): void
+  /** Whether the window is in fullscreen. */
+  get isFullscreen(): boolean
+  /** Put the window in borderless fullscreen, or restore it. */
+  setFullscreen(enabled: boolean): void
   setVisible(visible: boolean): void
   /** Navigate to a URL (`https:`, `file:`, `data:` …). */
   navigate(url: string): void
@@ -80,6 +84,16 @@ export interface WebviewOptions {
   contextMenu?: boolean
   /** Allow reloading the page with F5, Ctrl+R or Cmd+R. Default true. */
   reload?: boolean
+  /** Allow the find bar (F3, Ctrl+F, Cmd+F, Ctrl+G). Default true. */
+  find?: boolean
+  /** Start the window in fullscreen. Default false. */
+  fullscreen?: boolean
+  /**
+   * Let the page's Fullscreen API (`element.requestFullscreen()`) put the
+   * window in fullscreen. When false, the page can not enter fullscreen.
+   * Default true.
+   */
+  allowFullscreen?: boolean
   /** Window icon, as PNG, ICO, JPEG or BMP bytes. */
   icon?: Uint8Array
   /** Initial window title. */

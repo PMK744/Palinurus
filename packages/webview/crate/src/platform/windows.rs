@@ -10,7 +10,7 @@ use tao::{platform::windows::WindowExtWindows, window::Window};
 use wry::{WebView, WebViewBuilder, WebViewBuilderExtWindows};
 
 use super::HtmlFallback;
-use crate::{error::to_napi, options::WebviewSettings};
+use crate::{error::to_napi, options::WebviewSettings, webview::FullscreenRequest};
 
 /// WebView2's `NavigateToString` rejects strings larger than 2 MiB.
 const NAVIGATE_TO_STRING_LIMIT_BYTES: usize = 2 * 1024 * 1024;
@@ -47,6 +47,29 @@ pub fn wait_for_events(wait: Duration) -> bool {
     }
   }
   true
+}
+
+/// WebView2 only fills its own bounds when the page enters fullscreen; the
+/// host has to resize the window. Record each change for `pumpEvents`.
+pub fn watch_page_fullscreen(webview: &WebView, request: FullscreenRequest) -> Result<()> {
+  use webview2_com::ContainsFullScreenElementChangedEventHandler;
+  use wry::WebViewExtWindows;
+
+  let core = webview.webview();
+  let handler =
+    ContainsFullScreenElementChangedEventHandler::create(Box::new(move |sender, _args| {
+      if let Some(sender) = sender {
+        let mut contains = windows_core::BOOL::default();
+        // SAFETY: `sender` is the live web view raising this event.
+        unsafe { sender.ContainsFullScreenElement(&mut contains)? };
+        request.set(Some(contains.as_bool()));
+      }
+      Ok(())
+    }));
+
+  let mut token = 0i64;
+  // SAFETY: the handler lives as long as the web view, which owns it.
+  unsafe { core.add_ContainsFullScreenElementChanged(&handler, &mut token) }.map_err(to_napi)
 }
 
 pub fn window_handle(window: &Window) -> i64 {

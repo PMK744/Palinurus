@@ -5,4 +5,4 @@ pub mod registry;
 mod state;
 
 pub use class::NativeWebview;
-pub use state::WebviewState;
+pub use state::{FullscreenRequest, WebviewState};

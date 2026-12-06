@@ -1,12 +1,17 @@
 //! Per-window state: the tao window, the (lazily built) wry web view, and
 //! everything registered before the web view existed.
 
-use std::{cell::RefCell, collections::VecDeque, path::PathBuf, rc::Rc};
+use std::{
+  cell::{Cell, RefCell},
+  collections::VecDeque,
+  path::PathBuf,
+  rc::Rc,
+};
 
 use napi::Result;
 use tao::{
   dpi::LogicalSize,
-  window::{Window, WindowId},
+  window::{Fullscreen, Window, WindowId},
 };
 use wry::{WebContext, WebView, WebViewBuilder};
 
@@ -26,6 +31,11 @@ pub enum InitialContent {
 /// Queue of raw IPC payloads (`{ id, name, args }` JSON) from the page.
 pub type IpcQueue = Rc<RefCell<VecDeque<String>>>;
 
+/// The latest fullscreen change the page asked for, applied by the next
+/// `pumpEvents`. The web view reports it from inside its own message
+/// handling, where the window must not be changed.
+pub type FullscreenRequest = Rc<Cell<Option<bool>>>;
+
 pub struct WebviewState {
   window: Option<Window>,
   webview: Option<WebView>,
@@ -36,6 +46,7 @@ pub struct WebviewState {
   init_scripts: Vec<String>,
   bindings: Vec<String>,
   ipc: IpcQueue,
+  fullscreen_request: FullscreenRequest,
   temp_html: Option<PathBuf>,
   closed: bool,
   /// Why the web view failed to build, if it did.
@@ -53,6 +64,7 @@ impl WebviewState {
       init_scripts: Vec::new(),
       bindings: Vec::new(),
       ipc: IpcQueue::default(),
+      fullscreen_request: FullscreenRequest::default(),
       temp_html: None,
       closed: false,
       error: None,
@@ -103,7 +115,11 @@ impl WebviewState {
     let result = platform::build_webview(builder, self.window()?);
     self.web_context = web_context;
 
-    self.webview = Some(result?);
+    let webview = result?;
+    if self.settings.allow_fullscreen {
+      platform::watch_page_fullscreen(&webview, self.fullscreen_request.clone())?;
+    }
+    self.webview = Some(webview);
     Ok(())
   }
 
@@ -125,8 +141,13 @@ impl WebviewState {
       .with_ipc_handler(move |request| ipc.borrow_mut().push_back(request.into_body()));
 
     builder = platform::apply_settings(builder, &self.settings);
-    if !self.settings.reload {
-      builder = builder.with_initialization_script(bridge::DISABLE_RELOAD_JS);
+    if let Some(script) =
+      bridge::blocked_shortcuts_script(!self.settings.reload, !self.settings.find)
+    {
+      builder = builder.with_initialization_script(script);
+    }
+    if !self.settings.allow_fullscreen {
+      builder = builder.with_initialization_script(bridge::DISABLE_FULLSCREEN_JS);
     }
 
     for script in &self.init_scripts {
@@ -154,6 +175,35 @@ impl WebviewState {
   }
 
   // ---- window --------------------------------------------------------------
+
+  pub fn is_fullscreen(&self) -> bool {
+    self
+      .window
+      .as_ref()
+      .is_some_and(|window| window.fullscreen().is_some())
+  }
+
+  /// Put the window in (borderless) fullscreen, or restore it. Leaving
+  /// fullscreen also leaves the page's fullscreen element, if any.
+  pub fn set_fullscreen(&self, enabled: bool) -> Result<()> {
+    let window = self.window()?;
+    window.set_fullscreen(enabled.then_some(Fullscreen::Borderless(None)));
+    if !enabled {
+      self.eval_if_built(bridge::EXIT_PAGE_FULLSCREEN_JS)?;
+    }
+    Ok(())
+  }
+
+  /// Apply the fullscreen change the page asked for, if any. Called by
+  /// `pumpEvents` outside of tao's event loop.
+  pub fn apply_fullscreen_request(&self) {
+    let Some(enabled) = self.fullscreen_request.take() else {
+      return;
+    };
+    if let Some(window) = &self.window {
+      window.set_fullscreen(enabled.then_some(Fullscreen::Borderless(None)));
+    }
+  }
 
   pub fn set_size(&self, width: u32, height: u32, hint: SizeHint) -> Result<()> {
     let window = self.window()?;

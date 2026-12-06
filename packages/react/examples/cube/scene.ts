@@ -2,7 +2,7 @@
 // a client module: the page receives only the function's source, so
 // everything it needs is defined inside it and it can't use imports. (That's
 // also why it works in a compiled executable.)
-import type { ClientScript } from "@palinurus/react";
+import type { ClientScript } from "../../src";
 
 export interface SceneProps {
   /**

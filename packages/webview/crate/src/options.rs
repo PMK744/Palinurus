@@ -30,6 +30,14 @@ pub struct WebviewOptions {
   pub context_menu: Option<bool>,
   /// Allow reloading the page with F5, Ctrl+R or Cmd+R. Default true.
   pub reload: Option<bool>,
+  /// Allow the find bar (F3, Ctrl+F, Cmd+F, Ctrl+G). Default true.
+  pub find: Option<bool>,
+  /// Start the window in fullscreen. Default false.
+  pub fullscreen: Option<bool>,
+  /// Let the page's Fullscreen API (`element.requestFullscreen()`) put the
+  /// window in fullscreen. When false, the page can not enter fullscreen.
+  /// Default true.
+  pub allow_fullscreen: Option<bool>,
   /// Window icon, as PNG, ICO, JPEG or BMP bytes.
   pub icon: Option<Uint8Array>,
   /// Initial window title.
@@ -58,6 +66,8 @@ pub struct WebviewSettings {
   pub devtools: bool,
   pub context_menu: bool,
   pub reload: bool,
+  pub find: bool,
+  pub allow_fullscreen: bool,
   pub transparent: bool,
 }
 
@@ -67,6 +77,8 @@ impl From<&WebviewOptions> for WebviewSettings {
       devtools: options.devtools.unwrap_or(true),
       context_menu: options.context_menu.unwrap_or(true),
       reload: options.reload.unwrap_or(true),
+      find: options.find.unwrap_or(true),
+      allow_fullscreen: options.allow_fullscreen.unwrap_or(true),
       transparent: options.transparent.unwrap_or(false),
     }
   }

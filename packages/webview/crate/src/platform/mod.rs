@@ -4,7 +4,7 @@ use napi::Result;
 use tao::window::Window;
 use wry::{WebView, WebViewBuilder};
 
-use crate::options::WebviewSettings;
+use crate::{options::WebviewSettings, webview::FullscreenRequest};
 
 #[cfg(any(
   target_os = "linux",
@@ -56,6 +56,12 @@ const DISABLE_CONTEXT_MENU_JS: &str =
 /// to do it itself. Returns false when tao should do the waiting.
 pub fn wait_for_events(wait: std::time::Duration) -> bool {
   imp::wait_for_events(wait)
+}
+
+/// Report the page entering or leaving fullscreen (`requestFullscreen()`,
+/// a video's fullscreen button) into `request`, so the window follows it.
+pub fn watch_page_fullscreen(webview: &WebView, request: FullscreenRequest) -> Result<()> {
+  imp::watch_page_fullscreen(webview, request)
 }
 
 /// Raw native window pointer: `HWND`, `NSWindow*` or `GtkWindow*`.

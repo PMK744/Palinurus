@@ -24,6 +24,25 @@ interface WebviewProperties {
   reload: boolean;
 
   /**
+   * Whether the browser's find bar can be opened with F3, Ctrl+F, Cmd+F or
+   * Ctrl+G (with or without Shift). Page handlers still receive the keys.
+   */
+  find: boolean;
+
+  /**
+   * Whether the window starts in (borderless) fullscreen.
+   */
+  fullscreen: boolean;
+
+  /**
+   * Whether the page's Fullscreen API, such as `element.requestFullscreen()`
+   * or a video's fullscreen button, can put the window in fullscreen. When
+   * false the page can not enter fullscreen, like an iframe without
+   * `allowfullscreen`. The app can still use `setFullscreen()`.
+   */
+  allowFullscreen: boolean;
+
+  /**
    * The window icon, as the bytes of a PNG, ICO, JPEG or BMP image, such as
    * `await Bun.file("icon.png").bytes()`. On Windows it is also the taskbar
    * icon. macOS has no window icons, the Dock shows the application's icon.

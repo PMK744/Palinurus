@@ -74,6 +74,9 @@ class Webview {
       devtools,
       contextMenu,
       reload,
+      find,
+      fullscreen,
+      allowFullscreen,
       icon,
       title,
       size,
@@ -85,6 +88,9 @@ class Webview {
       devtools,
       contextMenu,
       reload,
+      find,
+      fullscreen,
+      allowFullscreen,
       icon: icon ?? undefined,
       title,
       width: size.width,
@@ -103,6 +109,22 @@ class Webview {
    */
   public setTitle(title: string): void {
     this.handle.setTitle(title);
+  }
+
+  /**
+   * Whether the window is in fullscreen, set by the app or by the page.
+   */
+  public get isFullscreen(): boolean {
+    return this.handle.isFullscreen;
+  }
+
+  /**
+   * Puts the window in borderless fullscreen, or restores it. Leaving
+   * fullscreen also leaves the page's fullscreen element, if any.
+   * @param enabled Whether the window is fullscreen.
+   */
+  public setFullscreen(enabled: boolean): void {
+    this.handle.setFullscreen(enabled);
   }
 
   /**
