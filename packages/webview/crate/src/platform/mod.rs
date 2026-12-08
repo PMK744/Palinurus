@@ -58,6 +58,29 @@ pub fn wait_for_events(wait: std::time::Duration) -> bool {
   imp::wait_for_events(wait)
 }
 
+/// Pump without tao, where the platform does it itself. Returns the native
+/// handles of the windows asked to close, or None when tao should pump.
+pub fn pump(#[allow(unused_variables)] wait: std::time::Duration) -> Option<Vec<i64>> {
+  #[cfg(target_os = "macos")]
+  return imp::pump(wait);
+  #[cfg(not(target_os = "macos"))]
+  None
+}
+
+/// Make tao's `run_return` return without `ControlFlow::Exit`, where the
+/// platform pumps by itself after the first time. Returns whether it did;
+/// tao's control flow should then be `ControlFlow::Wait`.
+///
+/// On macOS tao remembers `Exit` after `run_return`, and then stops every
+/// wait of [`pump`] before it begins. `Wait` also turns off tao's polling
+/// timer, which would otherwise wake the run loop all the time.
+pub fn leave_tao_waiting() -> bool {
+  #[cfg(target_os = "macos")]
+  return imp::leave_tao_waiting();
+  #[cfg(not(target_os = "macos"))]
+  false
+}
+
 /// Report the page entering or leaving fullscreen (`requestFullscreen()`,
 /// a video's fullscreen button) into `request`, so the window follows it.
 pub fn watch_page_fullscreen(webview: &WebView, request: FullscreenRequest) -> Result<()> {

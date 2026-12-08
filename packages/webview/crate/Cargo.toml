@@ -24,3 +24,7 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsA
 # Same versions wry uses; for the page fullscreen event (see platform/windows.rs)
 webview2-com = "0.39"
 windows-core = "0.62"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Same version wry uses; for WebKit's pointer lock permission (see platform/macos.rs)
+objc2 = "0.6"

@@ -55,6 +55,9 @@ pub fn with_event_loop<R>(f: impl FnOnce(&mut EventLoop<()>) -> R) -> R {
 fn pump_once(wait: Duration) -> HashSet<WindowId> {
   let mut close_requested = HashSet::new();
   let mut rounds = 0u32;
+  // Whether the platform was asked to end `run_return` (see
+  // `platform::leave_tao_waiting`)
+  let mut leaving = false;
 
   with_event_loop(|event_loop| {
     event_loop.run_return(|event, _target, control_flow| match event {
@@ -69,8 +72,11 @@ fn pump_once(wait: Duration) -> HashSet<WindowId> {
       // End of one full round of events: optionally wait once, then return.
       Event::RedrawEventsCleared => {
         rounds += 1;
-        *control_flow = if rounds == 1 && !wait.is_zero() {
+        *control_flow = if rounds == 1 && !wait.is_zero() && close_requested.is_empty() {
           ControlFlow::WaitUntil(Instant::now() + wait)
+        } else if leaving || platform::leave_tao_waiting() {
+          leaving = true;
+          ControlFlow::Wait
         } else {
           ControlFlow::Exit
         };
@@ -103,15 +109,23 @@ pub fn pump_events(wait_ms: Option<u32>) -> Result<u32> {
   } else {
     wait
   };
-  let close_requested = pump_once(tao_wait);
+  // The platform's own pump, if it has one, reports windows by handle
+  let (close_requested, close_handles) = match platform::pump(tao_wait) {
+    Some(handles) => (HashSet::new(), handles),
+    None => (pump_once(tao_wait), Vec::new()),
+  };
 
   let mut open = 0;
   for webview in &webviews {
     let mut state = webview.borrow_mut();
-    if state
+    let by_id = state
       .window_id()
-      .is_some_and(|id| close_requested.contains(&id))
-    {
+      .is_some_and(|id| close_requested.contains(&id));
+    let by_handle = !close_handles.is_empty()
+      && state
+        .window()
+        .is_ok_and(|window| close_handles.contains(&platform::window_handle(window)));
+    if by_id || by_handle {
       state.close();
     }
     if !state.is_closed() {

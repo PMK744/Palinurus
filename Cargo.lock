@@ -1627,6 +1627,7 @@ dependencies = [
  "napi",
  "napi-build",
  "napi-derive",
+ "objc2",
  "serde_json",
  "tao",
  "webview2-com",
